@@ -1,0 +1,88 @@
+{
+  "name": "mcp-bloat-vscode",
+  "displayName": "MCP Bloat — Context Token & Security Auditor",
+  "description": "Measure how many tokens your MCP tools/list schemas burn every turn, catch hardcoded API keys & unpinned npx commands in mcp.json, and inspect bloat live in Cursor, Windsurf, Antigravity & VS Code.",
+  "version": "1.0.0",
+  "publisher": "kestrel-devtools",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0b1120",
+    "theme": "dark"
+  },
+  "homepage": "https://kestreldevtools.site/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/augustfu-droid/vscode-mcp-bloat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/augustfu-droid/vscode-mcp-bloat/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=20.0.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "cursor",
+    "windsurf",
+    "claude",
+    "codex",
+    "tokens",
+    "context-window",
+    "security",
+    "secret-scanner",
+    "ai",
+    "devtools"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./src/extension.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "icon": "node scripts/generate-icon.js",
+    "package": "npx --yes @vscode/vsce package --no-dependencies -o dist/mcp-bloat-vscode-1.0.0.vsix"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "mcpBloat.openDashboard",
+        "title": "MCP Bloat: Open Context & Security Dashboard"
+      },
+      {
+        "command": "mcpBloat.auditActiveFile",
+        "title": "MCP Bloat: Audit Active MCP Config"
+      },
+      {
+        "command": "mcpBloat.runLiveProbe",
+        "title": "MCP Bloat: Run Live stdio tools/list Token Probe"
+      },
+      {
+        "command": "mcpBloat.copyCliCommand",
+        "title": "MCP Bloat: Copy npx mcp-bloat CLI Command"
+      }
+    ],
+    "configuration": {
+      "title": "MCP Bloat Auditor",
+      "properties": {
+        "mcpBloat.probeTimeoutMs": {
+          "type": "number",
+          "default": 8000,
+          "description": "Timeout in milliseconds for each stdio MCP tools/list handshake probe."
+        },
+        "mcpBloat.warnServerCount": {
+          "type": "number",
+          "default": 6,
+          "description": "Highlight the status bar when more than this many MCP servers are configured."
+        }
+      }
+    }
+  }
+}

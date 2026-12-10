@@ -14,7 +14,7 @@ Connecting 5–8 MCP servers to your AI coding editor injects every tool's JSON 
    - Shell metacharacters in CLI arguments
 2. **Status Bar Server & Risk Meter**: Always shows how many MCP servers are configured across workspace & global AI clients (`Cursor`, `Claude`, `Codex`, `Windsurf`, `Antigravity`, `VS Code`), highlighting warnings automatically.
 3. **Interactive Context Bloat Dashboard**: Run a fast **Static Audit** or an on-demand **Live stdio `tools/list` Token Probe** right inside your IDE to see:
-   - Exact bytes & tokens per MCP server (`GREEN` / `YELLOW` / `RED` bloat grade)
+   - Exact UTF-8 schema bytes & offline estimated tokens (`bytes / 4`, zero API keys) per MCP server (`GREEN` / `YELLOW` / `RED` bloat grade)
    - Estimated **20-turn session cost** (uncached vs. 90% prompt-cached across Claude Sonnet, GPT-5 & Gemini Flash)
    - Actionable diet plan showing context recovered by disabling top offenders
 

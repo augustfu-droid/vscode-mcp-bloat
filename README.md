@@ -27,6 +27,7 @@ Connecting 5–8 MCP servers to your AI coding editor injects every tool's JSON 
 ## Companion Tools by Kestrel DevTools
 
 - **CLI & Stdio MCP Server**: `npx mcp-bloat` ([GitHub](https://github.com/augustfu-droid/mcp-bloat) · [npm](https://www.npmjs.com/package/mcp-bloat))
-- **Agent Usage Radar**: Audit local token & AIGC credit spend across 38+ AI tools (`npx agent-usage-radar ui` · [kestreldevtools.site/radar.html](https://kestreldevtools.site/radar.html))
-- **TokenGuard**: Live token budgeter & repo context packer ([Open VSX](https://open-vsx.org/extension/kestrel-devtools/tokenguard-vscode))
+- **Agent Usage Radar (Official MCP Registry)**: Audit local token & AIGC credit spend across 38+ AI tools (`npx agent-usage-radar ui` · [kestreldevtools.site/radar.html](https://kestreldevtools.site/radar.html))
+- **RulesLint (Official MCP Registry)**: Catch invisible Unicode backdoors & conflicts in `CLAUDE.md`, `AGENTS.md` & `.cursorrules` ([Open VSX](https://open-vsx.org/extension/kestrel-devtools/rules-lint-vscode) · [kestreldevtools.site/rules.html](https://kestreldevtools.site/rules.html))
+- **TokenGuard**: Live token budgeter & repo context packer ([Open VSX](https://open-vsx.org/extension/kestrel-devtools/tokenguard-vscode) · [2026 Token Calc](https://kestreldevtools.site/calc.html))
 - **CiteTruth**: Free zero-install AI citation & BibTeX verifier ([kestreldevtools.site/cite.html](https://kestreldevtools.site/cite.html))

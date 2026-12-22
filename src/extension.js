@@ -96,7 +96,21 @@ function renderDashboardHtml(scan, probeResults, probing = false) {
   const totalTokens = probeResults.reduce((s, p) => s + (p.totalTokens || 0), 0);
   const pct200k = ((totalTokens / 200000) * 100).toFixed(1);
   const costs = estimate20TurnCost(totalTokens);
-  const highFindings = scan.findings.filter((f) => f.severity === 'HIGH').length;
+  const livePoisonFindings = [];
+  for (const p of probeResults) {
+    if (!p || !p.ok || !Array.isArray(p.tools)) continue;
+    for (const t of p.tools) {
+      for (const pf of t.poisonFindings || []) {
+        livePoisonFindings.push({
+          severity: pf.severity === 'CRITICAL' ? 'HIGH' : pf.severity,
+          code: pf.code,
+          message: `[${p.name} · ${t.name}] ${pf.message}`,
+        });
+      }
+    }
+  }
+  const combinedFindings = [...scan.findings, ...livePoisonFindings];
+  const highFindings = combinedFindings.filter((f) => f.severity === 'HIGH').length;
 
   const serverRows = scan.servers.length
     ? scan.servers
@@ -107,23 +121,24 @@ function renderDashboardHtml(scan, probeResults, probing = false) {
           const badgeClass =
             grade === 'RED' ? 'badge-red' : grade === 'YELLOW' ? 'badge-yellow' : grade === 'GREEN' ? 'badge-green' : 'badge-muted';
           const toolLabel = p ? (p.ok ? `${p.toolCount} tools · ${tokens.toLocaleString()} tok` : `Error: ${escapeHtml(p.error)}`) : 'Click "Run Live Probe"';
+          const totalAlerts = s.findings.length + (p && p.poisonedToolCount ? p.poisonedToolCount : 0);
           return `<tr>
             <td><strong>${escapeHtml(s.name)}</strong><div class="sub">${escapeHtml(s.source)} · ${escapeHtml(s.transport)}</div></td>
             <td><span class="badge ${badgeClass}">${escapeHtml(grade)}</span></td>
             <td>${toolLabel}</td>
-            <td>${s.findings.length ? `<span class="badge badge-red">${s.findings.length} alert(s)</span>` : '<span class="badge badge-green">Clean</span>'}</td>
+            <td>${totalAlerts ? `<span class="badge badge-red">${totalAlerts} alert(s)</span>` : '<span class="badge badge-green">Clean</span>'}</td>
           </tr>`;
         })
         .join('')
     : '<tr><td colspan="4" class="empty">No local MCP configs found yet (checked workspace .cursor/.vscode/mcp.json & global AI clients).</td></tr>';
 
-  const findingItems = scan.findings.length
-    ? scan.findings
+  const findingItems = combinedFindings.length
+    ? combinedFindings
         .map(
           (f) => `<li><span class="badge ${f.severity === 'HIGH' ? 'badge-red' : 'badge-yellow'}">${escapeHtml(f.severity)}</span> <code>${escapeHtml(f.code)}</code> — ${escapeHtml(f.message)}</li>`
         )
         .join('')
-    : '<li class="ok">No hardcoded secrets, unpinned npx packages, or insecure HTTP MCP endpoints detected.</li>';
+    : '<li class="ok">No hardcoded secrets, MCP03 tool-poisoning payloads, unpinned npx packages, or insecure HTTP MCP endpoints detected.</li>';
 
   const costRows =
     totalTokens > 0

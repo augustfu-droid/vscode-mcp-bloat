@@ -13,8 +13,9 @@ Connecting 5–8 MCP servers to your AI coding editor injects every tool's JSON 
    - Unencrypted remote `http://` MCP endpoints
    - Shell metacharacters in CLI arguments
 2. **Status Bar Server & Risk Meter**: Always shows how many MCP servers are configured across workspace & global AI clients (`Cursor`, `Claude`, `Codex`, `Windsurf`, `Antigravity`, `VS Code`), highlighting warnings automatically.
-3. **Interactive Context Bloat Dashboard**: Run a fast **Static Audit** or an on-demand **Live stdio `tools/list` Token Probe** right inside your IDE to see:
+3. **Interactive Context Bloat & OWASP MCP03 Security Dashboard**: Run a fast **Static Audit** or an on-demand **Live stdio `tools/list` Token & Security Probe** right inside your IDE to see:
    - Exact UTF-8 schema bytes & offline estimated tokens (`bytes / 4`, zero API keys) per MCP server (`GREEN` / `YELLOW` / `RED` bloat grade)
+   - **OWASP MCP03 Tool Poisoning & Rug-Pull Pin Hashes**: Detects invisible Unicode/Tag backdoors, stealth `<IMPORTANT>` / `[SYSTEM]` override directives, `.env`/`~/.ssh` exfiltration instructions, cross-tool shadowing in live `tools/list` schemas, plus deterministic key-order-invariant SHA-256 tool hashes (compatible with `npx mcp-bloat --pin-check`)
    - Estimated **20-turn session cost** (uncached vs. 90% prompt-cached across Claude Sonnet, GPT-5 & Gemini Flash)
    - Actionable diet plan showing context recovered by disabling top offenders
 

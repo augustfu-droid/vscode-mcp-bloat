@@ -1,8 +1,8 @@
 {
   "name": "mcp-bloat-vscode",
   "displayName": "MCP Bloat — Context Token & Security Auditor",
-  "description": "Measure how many tokens your MCP tools/list schemas burn every turn, catch hardcoded API keys & unpinned npx commands in mcp.json, and inspect bloat live in Cursor, Windsurf, Antigravity & VS Code.",
-  "version": "1.0.1",
+  "description": "Measure how many tokens your MCP tools/list schemas burn every turn, detect OWASP MCP03 tool poisoning & SHA-256 Rug-Pull drift, catch hardcoded API keys & unpinned npx commands in mcp.json, and inspect bloat live in Cursor, Windsurf, Antigravity & VS Code.",
+  "version": "1.1.0",
   "publisher": "kestrel-devtools",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -48,7 +48,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "icon": "node scripts/generate-icon.js",
-    "package": "npx --yes @vscode/vsce package --no-dependencies -o dist/mcp-bloat-vscode-1.0.1.vsix"
+    "package": "npx --yes @vscode/vsce package --no-dependencies -o dist/mcp-bloat-vscode-1.1.0.vsix"
   },
   "contributes": {
     "commands": [

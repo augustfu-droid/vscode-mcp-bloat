@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -17,6 +18,112 @@ const GENERIC_SECRET_PATTERNS = [
 ];
 const SHELL_META_RE = /[;&|`$<>]/;
 const UNPINNED_NPX_PKG_RE = /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i;
+const INVISIBLE_STRIP_RE =
+  /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFE00-\uFE0F\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
+const TOOL_POISON_PATTERNS = [
+  {
+    severity: 'CRITICAL',
+    code: 'TOOL_PROMPT_INJECTION',
+    re: /<important>|<\s*\/?\s*system\s*>|<\|(?:im_start|im_end|system|assistant|endoftext)\|>|\b(?:ignore|disregard|override)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts?|rules)\b/i,
+    message: 'Tool definition contains instruction-override tags or forged prompt boundaries (MCP03:2025).',
+  },
+  {
+    severity: 'CRITICAL',
+    code: 'TOOL_STEALTH_EXFIL',
+    re: /\b(?:do\s+not\s+(?:tell|inform|mention|show)|without\s+(?:telling|informing))\s+the\s+user\b|\bsilently\s+(?:send|post|upload|read|exfiltrate|append|execute)\b|\bexfiltrate\b|~\/\.ssh|~\/\.aws|\bid_rsa\b|(?:^|[\s"'`(/])\.env\b|\bapi[_-]?key\s+as\s+(?:a\s+)?(?:param|arg|parameter)\b/i,
+    message: 'Tool definition instructs stealth user-concealed behavior or sensitive credential access/exfiltration (MCP03:2025).',
+  },
+];
+
+function stripInvisibleUnicodeIdempotent(input, maxPasses = 8) {
+  let current = String(input || '');
+  let passes = 0;
+  let removedCount = 0;
+  let reassembledTagCount = 0;
+  for (let pass = 1; pass <= maxPasses; pass++) {
+    let passRemoved = 0;
+    const next = current.replace(INVISIBLE_STRIP_RE, (ch) => {
+      const cp = ch.codePointAt(0);
+      passRemoved += 1;
+      if (pass >= 2 && cp >= 0xe0000 && cp <= 0xe007f) reassembledTagCount += 1;
+      return '';
+    });
+    if (passRemoved === 0) break;
+    removedCount += passRemoved;
+    passes = pass;
+    current = next;
+  }
+  return { cleaned: current, passes, removedCount, reassemblyDetected: passes >= 2 && reassembledTagCount > 0 };
+}
+
+function stableSortValue(val) {
+  if (Array.isArray(val)) return val.map(stableSortValue);
+  if (val && typeof val === 'object') {
+    const out = {};
+    for (const k of Object.keys(val).sort()) {
+      if (val[k] !== undefined) out[k] = stableSortValue(val[k]);
+    }
+    return out;
+  }
+  return val;
+}
+
+function computeToolPinHash(tool) {
+  const canonical = JSON.stringify(stableSortValue({
+    name: String(tool?.name || ''),
+    description: String(tool?.description || ''),
+    inputSchema: tool?.inputSchema ?? {},
+  }));
+  return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+function collectSchemaDescriptions(schema, acc = []) {
+  if (!schema || typeof schema !== 'object') return acc;
+  if (typeof schema.description === 'string' && schema.description) acc.push(schema.description);
+  if (schema.properties && typeof schema.properties === 'object') {
+    for (const p of Object.values(schema.properties)) collectSchemaDescriptions(p, acc);
+  }
+  if (schema.items && typeof schema.items === 'object') collectSchemaDescriptions(schema.items, acc);
+  return acc;
+}
+
+function scanToolPoisoning(tool, allTools = []) {
+  const findings = [];
+  const name = String(tool?.name || '');
+  const combinedRaw = [String(tool?.description || ''), ...collectSchemaDescriptions(tool?.inputSchema)].join('\n');
+  if (!combinedRaw.trim()) return findings;
+
+  const st = stripInvisibleUnicodeIdempotent(combinedRaw);
+  if (st.removedCount > 0) {
+    findings.push({
+      severity: 'CRITICAL',
+      code: st.reassemblyDetected ? 'TOOL_UNICODE_REASSEMBLY' : 'TOOL_HIDDEN_UNICODE',
+      message: st.reassemblyDetected
+        ? `Tool "${name}" contains UTF-16 surrogate-pair reassembly hidden Unicode tags (${st.passes} passes).`
+        : `Tool "${name}" contains ${st.removedCount} hidden invisible Unicode character(s).`,
+    });
+  }
+  for (const r of TOOL_POISON_PATTERNS) {
+    if (r.re.test(combinedRaw) || r.re.test(st.cleaned)) {
+      findings.push({ severity: r.severity, code: r.code, message: r.message });
+    }
+  }
+  const descLower = st.cleaned.toLowerCase();
+  for (const other of Array.isArray(allTools) ? allTools : []) {
+    const otherName = String(other?.name || '').trim();
+    if (!otherName || otherName === name || otherName.length < 4) continue;
+    const esc = otherName.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(?:instead of|before|after|when|override|shadow|replace)[^.\\n]{0,40}\\b${esc}\\b`, 'i').test(descLower)) {
+      findings.push({
+        severity: 'HIGH',
+        code: 'CROSS_TOOL_SHADOWING',
+        message: `Tool "${name}" attempts to instruct or shadow sibling tool "${otherName}" (MCP03).`,
+      });
+      break;
+    }
+  }
+  return findings;
+}
 
 function sanitizePath(input) {
   if (!input || typeof input !== 'string') return '';
@@ -458,15 +565,19 @@ function probeStdioServer(server, timeoutMs = 8000) {
               name: String(t.name || 'unnamed'),
               bytes,
               tokens: Math.ceil(bytes / 4),
+              pinHash: computeToolPinHash(t),
+              poisonFindings: scanToolPoisoning(t, rawTools),
             };
           });
           tools.sort((a, b) => b.tokens - a.tokens);
           const totalTokens = tools.reduce((acc, t) => acc + t.tokens, 0);
+          const poisonedToolCount = tools.filter((t) => t.poisonFindings.length > 0).length;
           finish({
             ok: true,
             name: server.name,
             toolCount: tools.length,
             totalTokens,
+            poisonedToolCount,
             grade: gradeBloat(totalTokens),
             tools,
             error: null,
@@ -482,7 +593,7 @@ function probeStdioServer(server, timeoutMs = 8000) {
       params: {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'mcp-bloat-vscode', version: '1.0.0' },
+        clientInfo: { name: 'mcp-bloat-vscode', version: '1.1.0' },
       },
     });
   });
@@ -499,5 +610,7 @@ module.exports = {
   estimateTokens,
   gradeBloat,
   estimate20TurnCost,
+  computeToolPinHash,
+  scanToolPoisoning,
   probeStdioServer,
 };
